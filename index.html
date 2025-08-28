@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Juego 2 - Autores del Realismo</title>
+  <style>
+    body {
+      font-family: "Trebuchet MS", sans-serif;
+      background: #f4f4f4;
+      margin: 0;
+      padding: 0;
+      text-align: center;
+    }
+    header {
+      background: #333;
+      color: white;
+      padding: 15px;
+    }
+    .container {
+      margin: 20px auto;
+      max-width: 800px;
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.2);
+    }
+    button {
+      background: #333;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      margin: 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+    }
+    button:hover { background: #555; }
+    img { max-width: 200px; margin: 15px auto; border-radius: 12px; }
+    .hidden { display: none; }
+    #progress-bar {
+      height: 20px;
+      background: green;
+      color: white;
+      text-align: center;
+      border-radius: 5px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+    }
+    table, th, td {
+      border: 1px solid #ccc;
+      padding: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Juego 2: Autores del Realismo</h1>
+  </header>
+
+  <!-- 🎶 Música -->
+  <audio id="bg-music" loop>
+    <source src="musica/bensound-lastlight.mp3" type="audio/mpeg">
+    Tu navegador no soporta audio.
+  </audio>
+  <button onclick="toggleMusic()">🎶 Música ON/OFF</button>
+
+  <!-- Pantalla de inicio -->
+  <div id="start-screen" class="container">
+    <h2>Bienvenido al Juego 2</h2>
+    <p>Introduce tu nombre para comenzar:</p>
+    <input type="text" id="playerName" placeholder="Tu nombre">
+    <br>
+    <button onclick="startGame()">Iniciar</button>
+  </div>
+
+  <!-- Pantalla de lectura -->
+  <div id="reading-screen" class="container hidden">
+    <h2 id="author-name"></h2>
+    <img id="author-img" src="" alt="autor">
+    <p id="author-context"></p>
+    <button onclick="startQuestions()">Comenzar preguntas</button>
+  </div>
+
+  <!-- Pantalla de preguntas -->
+  <div id="quiz-screen" class="container hidden">
+    <h3 id="question"></h3>
+    <div id="options"></div>
+    <div style="background:#ddd; margin-top:10px;">
+      <div id="progress-bar">0%</div>
+    </div>
+  </div>
+
+  <!-- Pantalla final -->
+  <div id="end-screen" class="container hidden">
+    <h2>Resultados</h2>
+    <p id="result"></p>
+    <h3>Tabla de jugadores</h3>
+    <table>
+      <thead><tr><th>Jugador</th><th>Puntaje</th></tr></thead>
+      <tbody id="score-table"></tbody>
+    </table>
+    <button onclick="location.reload()">Volver a jugar</button>
+  </div>
+
+  <script>
+    let currentAuthor = 0;
+    let currentQuestion = 0;
+    let score = 0;
+    let playerName = "";
+    let scores = JSON.parse(localStorage.getItem("scores2")) || [];
+
+    // Autores con contexto y preguntas
+    const authors = [
+      {
+        name:"Benito Pérez Galdós",
+        img:"https://www.educaciontrespuntocero.com/wp-content/uploads/2021/06/galdos-1280x720.jpg",
+        context:"Benito Pérez Galdós (1843–1920) fue el gran novelista del realismo español. Retrató la sociedad madrileña con detalle y escribió los 'Episodios Nacionales'. Sus obras reflejan conflictos sociales, costumbres y la vida cotidiana. Su obra más famosa es 'Fortunata y Jacinta'.",
+        questions:[
+          {q:"¿Cuál es la obra más famosa de Galdós?", options:["Fortunata y Jacinta","La Regenta","Madame Bovary"], answer:0},
+          {q:"¿Qué tema principal reflejan sus novelas?", options:["Conflictos sociales","Fantasía medieval","Ciencia ficción"], answer:0}
+        ]
+      },
+      {
+        name:"Clarín (Leopoldo Alas)",
+        img:"https://www.poemas-del-alma.com/blog/wp-content/uploads/2013/06/clarin.jpg",
+        context:"Clarín (1852–1901) fue un escritor español. Su novela 'La Regenta' es una obra maestra del realismo, mostrando la vida provincial, la moral, la política y la sociedad de su época. Sus obras combinan crítica social y profundidad psicológica.",
+        questions:[
+          {q:"¿Cuál es la obra más conocida de Clarín?", options:["La Regenta","Pepita Jiménez","Crimen y Castigo"], answer:0},
+          {q:"¿Qué retrata Clarín en sus obras?", options:["Moral y sociedad","Mitología griega","Robots"], answer:0}
+        ]
+      },
+      {
+        name:"Gustave Flaubert",
+        img:"https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQzeKWP0ElVZNExM0IvbmCMbzT9uhRMnCbNtw&s",
+        context:"Gustave Flaubert (1821–1880) fue un novelista francés, padre del realismo europeo. Su obra más famosa, 'Madame Bovary', retrata la vida de Emma Bovary y critica la hipocresía social y los deseos frustrados de la burguesía.",
+        questions:[
+          {q:"¿Cuál es su obra más famosa?", options:["Madame Bovary","Anna Karénina","Fortunata y Jacinta"], answer:0},
+          {q:"¿Qué caracteriza a sus personajes?", options:["Realismo psicológico","Superpoderes","Fantasía"], answer:0}
+        ]
+      },
+      {
+        name:"Émile Zola",
+        img:"https://media.acento.com.do/media/storage02/uploads/2023/10/Emile-Zola-728x481.webp",
+        context:"Émile Zola (1840–1902) fue el máximo representante del naturalismo. Sus obras reflejan la lucha social y la vida de los trabajadores. 'Germinal' muestra la vida dura de los mineros y la injusticia social en Francia.",
+        questions:[
+          {q:"¿Qué novela retrata la vida de obreros?", options:["Germinal","Niebla","Oliver Twist"], answer:0},
+          {q:"¿Qué enfoque tiene su literatura?", options:["Lucha social","Fantasía mágica","Mitología"], answer:0}
+        ]
+      },
+      {
+        name:"Honoré de Balzac",
+        img:"https://www.biografiasyvidas.com/biografia/b/fotos/balzac.jpg",
+        context:"Honoré de Balzac (1799–1850) fue un escritor francés que creó 'La Comedia Humana', un conjunto de novelas que describen la sociedad francesa del siglo XIX, abarcando economía, amor, política y costumbres.",
+        questions:[
+          {q:"¿Cuál es su obra más conocida?", options:["La Comedia Humana","Anna Karénina","Crimen y Castigo"], answer:0},
+          {q:"¿Qué retrata Balzac?", options:["Sociedad francesa","Robots","Magia"], answer:0}
+        ]
+      },
+      {
+        name:"León Tolstói",
+        img:"https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Leon_tolstoi.jpg/250px-Leon_tolstoi.jpg",
+        context:"León Tolstói (1828–1910) fue un novelista ruso famoso por 'Guerra y Paz' y 'Anna Karénina'. Sus obras tratan sobre conflictos humanos, amor, moral y la vida de la sociedad rusa en el siglo XIX.",
+        questions:[
+          {q:"¿Cuál es una de sus obras más conocidas?", options:["Anna Karénina","Niebla","Pepita Jiménez"], answer:0},
+          {q:"¿Qué conflictos retrata?", options:["Amor y moral","Robots","Magia"], answer:0}
+        ]
+      },
+      {
+        name:"Fiódor Dostoyevski",
+        img:"https://cdn.zendalibros.com/wp-content/uploads/2025/03/escritor-dostoievski.jpg",
+        context:"Fiódor Dostoyevski (1821–1881) fue un escritor ruso que exploró la psicología humana y los dilemas morales. Obras como 'Crimen y Castigo' abordan culpa, fe, justicia y libertad.",
+        questions:[
+          {q:"¿Cuál es su obra más famosa?", options:["Crimen y Castigo","Fortunata y Jacinta","Niebla"], answer:0},
+          {q:"¿Qué temas trata?", options:["Psicología y moral","Mitología","Fantasía"], answer:0}
+        ]
+      },
+      {
+        name:"Charles Dickens",
+        img:"https://upload.wikimedia.org/wikipedia/commons/thumb/a/aa/Dickens_Gurney_head.jpg/800px-Dickens_Gurney_head.jpg",
+        context:"Charles Dickens (1812–1870) fue un novelista inglés que retrató la desigualdad y las injusticias de la Inglaterra victoriana. Obras como 'Oliver Twist' y 'David Copperfield' muestran las dificultades sociales y la vida de los pobres.",
+        questions:[
+          {q:"¿Cuál es su obra más conocida?", options:["David Copperfield","La Regenta","Madame Bovary"], answer:0},
+          {q:"¿Qué refleja Dickens?", options:["Injusticias sociales","Magia","Robots"], answer:0}
+        ]
+      },
+      {
+        name:"Miguel de Unamuno",
+        img:"https://blog.cervantesvirtual.com/wp-content/uploads/2020/01/Miguel_Unamuno.jpg",
+        context:"Miguel de Unamuno (1864–1936) fue un filósofo y escritor español, parte de la Generación del 98. Su novela 'Niebla' reflexiona sobre la existencia, la vida, la muerte y la identidad.",
+        questions:[
+          {q:"¿Cuál es su obra más conocida?", options:["Niebla","Pepita Jiménez","Germinal"], answer:0},
+          {q:"¿Qué reflexiona en sus obras?", options:["Existencia","Mitología","Robots"], answer:0}
+        ]
+      },
+      {
+        name:"Juan Valera",
+        img:"https://www.cervantesvirtual.com/images/portales/juan_valera/graf/biografia/01_bi_juan_valera_retrato_romantico_l.jpg",
+        context:"Juan Valera (1824–1905) fue un escritor español realista. Su novela 'Pepita Jiménez' muestra las relaciones humanas y los conflictos emocionales en un contexto social realista.",
+        questions:[
+          {q:"¿Cuál es su obra más conocida?", options:["Pepita Jiménez","La Regenta","Oliver Twist"], answer:0},
+          {q:"¿Qué muestra en sus obras?", options:["Relaciones sociales","Magia","Mitología"], answer:0}
+        ]
+      }
+    ];
+
+    // Funciones
+    function toggleMusic() {
+      const music = document.getElementById("bg-music");
+      if (music.paused) { music.play(); } else { music.pause(); }
+    }
+
+    function startGame() {
+      playerName = document.getElementById("playerName").value || "Jugador";
+      document.getElementById("start-screen").classList.add("hidden");
+      showAuthor();
+    }
+
+    function showAuthor() {
+      if (currentAuthor < authors.length) {
+        let a = authors[currentAuthor];
+        document.getElementById("reading-screen").classList.remove("hidden");
+        document.getElementById("quiz-screen").classList.add("hidden");
+        document.getElementById("author-name").textContent = a.name;
+        document.getElementById("author-img").src = a.img;
+        document.getElementById("author-context").textContent = a.context;
+        currentQuestion = 0;
+      } else {
+        endGame();
+      }
+    }
+
+    function startQuestions() {
+      document.getElementById("reading-screen").classList.add("hidden");
+      document.getElementById("quiz-screen").classList.remove("hidden");
+      loadQuestion();
+    }
+
+    function loadQuestion() {
+      let q = authors[currentAuthor].questions[currentQuestion];
+      document.getElementById("question").textContent = q.q;
+      let optionsDiv = document.getElementById("options");
+      optionsDiv.innerHTML = "";
+      q.options.forEach((opt, i) => {
+        let btn = document.createElement("button");
+        btn.textContent = opt;
+        btn.onclick = () => checkAnswer(i);
+        optionsDiv.appendChild(btn);
+      });
+      updateProgress();
+    }
+
+    function checkAnswer(choice) {
+      if (choice === authors[currentAuthor].questions[currentQuestion].answer) score++;
+      currentQuestion++;
+      if (currentQuestion < authors[currentAuthor].questions.length) {
+        loadQuestion();
+      } else {
+        currentAuthor++;
+        showAuthor();
+      }
+    }
+
+    function updateProgress() {
+      let totalQuestions = authors.reduce((acc,a)=> acc+a.questions.length,0);
+      let done = authors.slice(0,currentAuthor).reduce((acc,a)=> acc+a.questions.length,0) + currentQuestion;
+      let percent = Math.round((done/totalQuestions)*100);
+      document.getElementById("progress-bar").style.width = percent+"%";
+      document.getElementById("progress-bar").textContent = percent+"%";
+    }
+
+    function endGame() {
+      document.getElementById("quiz-screen").classList.add("hidden");
+      document.getElementById("reading-screen").classList.add("hidden");
+      document.getElementById("end-screen").classList.remove("hidden");
+
+      let totalQuestions = authors.reduce((acc,a)=> acc+a.questions.length,0);
+      let percent = Math.round((score/totalQuestions)*100);
+      document.getElementById("result").textContent = `${playerName}, acertaste ${score} de ${totalQuestions} (${percent}%).`;
+
+      scores.push({name: playerName, score: percent});
+      scores.sort((a,b)=> b.score-b.score);
+      localStorage.setItem("scores2", JSON.stringify(scores));
+
+      let table = document.getElementById("score-table");
+      table.innerHTML = "";
+      scores.forEach(s=>{
+        let row = `<tr><td>${s.name}</td><td>${s.score}%</td></tr>`;
+        table.innerHTML += row;
+      });
+    }
+  </script>
+</body>
+</html>
